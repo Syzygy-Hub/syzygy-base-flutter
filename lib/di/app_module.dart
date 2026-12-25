@@ -1,156 +1,124 @@
+import 'package:flutter/foundation.dart';
 import 'package:syzygy_core_flutter/syzygy_core_flutter.dart';
-// StorageProvider is a Foundation contract type. Neither syzygy_core_flutter
-// nor syzygy_services_flutter re-export it, so we import Foundation directly.
 import 'package:syzygy_foundation_flutter/syzygy_foundation_flutter.dart'
     show StorageProvider;
 import 'package:syzygy_services_flutter/syzygy_services_flutter.dart';
 
-/// App-wide dependency injection container using Core's [Container].
-///
-/// Registers all Syzygy layer services as singletons. Call [initDI] once
-/// during `main()`, before `runApp`.
-///
-/// Usage:
-/// ```dart
-/// void main() async {
-///   WidgetsFlutterBinding.ensureInitialized();
-///   await initDI();
-///   runApp(const App());
-/// }
-/// ```
-///
-/// Note: [appContainer] is a getter backed by a replaceable field so that
-/// [resetDI] (used between tests) can swap in a fresh [Container] without
-/// hitting the "cannot register on a disposed Container" guard.
-Container _appContainer = Container();
+import '../config/app_config.dart';
+import '../core/crash_reporting.dart';
+import '../features/auth/data/auth_repository.dart';
+import '../features/auth/data/auth_session.dart';
+import '../features/auth/data/demo_transport.dart';
+import '../features/auth/data/secure_store.dart';
+import '../features/auth/domain/auth_repository.dart';
 
-/// The app-wide DI container. Always refers to the current live container.
-Container get appContainer => _appContainer;
+SyzygyContainer _container = SyzygyContainer();
 
-bool _isInitialized = false;
+/// The app-wide DI container.
+SyzygyContainer get appContainer => _container;
 
-/// Registers all app-wide dependencies into [appContainer].
+/// One resolver per registration, in registration order, so tests can check
+/// that everything resolves.
+final List<Object Function()> registeredResolvers = [];
+
+Future<void>? _initialization;
+
+/// Registers every dependency, then restores the saved session. Await it before
+/// showing the first screen. Later calls return the same future.
 ///
-/// Safe to call multiple times — subsequent calls are no-ops.
-Future<void> initDI() async {
-  if (_isInitialized) return;
+/// The arguments replace the platform defaults in tests.
+Future<void> initDI({
+  AppConfig? config,
+  SecureStoreAdapter? secureStore,
+  HttpTransport? transport,
+}) => _initialization ??= _init(config, secureStore, transport);
 
-  // ── Logger ────────────────────────────────────────────────────────────────
-  appContainer.register<Logger>(Lifetime.singleton, (_) {
+Future<void> _init(
+  AppConfig? config,
+  SecureStoreAdapter? secureStore,
+  HttpTransport? transport,
+) async {
+  final appConfig = config ?? AppConfig.fromEnvironment();
+  // The literal kDebugMode lets release builds drop the demo code.
+  final demo = kDebugMode && appConfig.isDemo;
+  final baseUrl = demo ? DemoTransport.baseUrl : appConfig.apiBaseUrl;
+
+  void register<T extends Object>(T Function(SyzygyContainer) factory) {
+    _container.register<T>(Lifetime.singleton, factory);
+    registeredResolvers.add(() => _container.resolve<T>());
+  }
+
+  register<AppConfig>((_) => appConfig);
+  register<Logger>((_) {
     final logger = Logger();
-    logger.addDestination(ConsoleLogDestination());
+    // Release builds log nothing.
+    if (kDebugMode) logger.addDestination(ConsoleLogDestination());
     return logger;
   });
-
-  // ── Storage ───────────────────────────────────────────────────────────────
-  // InMemoryStorageProvider from syzygy_services_flutter.
-  // TODO: replace with a platform-secure StorageProvider (e.g. SecureStorageProvider)
-  // once Foundation adds native keychain/keystore support.
-  appContainer.register<StorageProvider>(
-    Lifetime.singleton,
-    (_) => InMemoryStorageProvider(),
+  register<CrashReporter>((_) => const NoOpCrashReporter());
+  register<EventBus>((_) => EventBus());
+  register<ConfigRegistry>((_) => ConfigRegistry());
+  register<InMemoryFeatureFlagProvider>((_) => InMemoryFeatureFlagProvider());
+  register<DefaultScheduler>((_) => DefaultScheduler());
+  register<AppLifecycleTracker>((_) => AppLifecycleTracker());
+  register<SecureStoreAdapter>(
+    (_) =>
+        secureStore ??
+        FlutterSecureStoreAdapter(keyPrefix: demo ? 'demo.' : ''),
   );
-
-  // ── Network ───────────────────────────────────────────────────────────────
-  appContainer.register<HttpNetworkClient>(
-    Lifetime.singleton,
-    (c) => HttpNetworkClient(
+  register<StorageProvider>(
+    (c) => SecureStorageProvider(
+      adapter: c.resolve<SecureStoreAdapter>(),
       logger: c.resolve<Logger>(),
     ),
   );
-
-  // ── Auth ──────────────────────────────────────────────────────────────────
-  appContainer.register<TokenAuthProvider>(
-    Lifetime.singleton,
-    (c) => TokenAuthProvider(
-      c.resolve<StorageProvider>(),
-      networkClient: c.resolve<HttpNetworkClient>(),
-      // refreshEndpoint: 'https://api.example.com/auth/refresh',
+  register<HttpNetworkClient>(
+    (c) => HttpNetworkClient(
+      transport: demo ? DemoTransport() : transport,
+      logger: c.resolve<Logger>(),
     ),
   );
-
-  // ── EventBus ──────────────────────────────────────────────────────────────
-  appContainer.register<EventBus>(
-    Lifetime.singleton,
-    (_) => EventBus(),
+  register<TokenAuthProvider>(
+    (c) => TokenAuthProvider(
+      storage: c.resolve<StorageProvider>(),
+      refreshClient: c.resolve<HttpNetworkClient>(),
+      refreshConfig: demo || appConfig.hasUsableBaseUrl
+          ? TokenRefreshConfig(endpoint: '$baseUrl/auth/refresh')
+          : null,
+      logger: c.resolve<Logger>(),
+    ),
   );
-
-  // ── Feature Flags ─────────────────────────────────────────────────────────
-  appContainer.register<InMemoryFeatureFlagProvider>(
-    Lifetime.singleton,
-    (_) => InMemoryFeatureFlagProvider(),
+  // Use this client for API calls that need the signed-in user.
+  register<AuthenticatedNetworkClient>((c) {
+    final host = Uri.tryParse(baseUrl)?.host ?? '';
+    return AuthenticatedNetworkClient(
+      c.resolve<HttpNetworkClient>(),
+      c.resolve<TokenAuthProvider>(),
+      [if (host.isNotEmpty) host],
+    );
+  });
+  register<AuthRepository>(
+    (c) => AuthRepositoryImpl(
+      config: appConfig,
+      baseUrl: baseUrl,
+      client: c.resolve<HttpNetworkClient>(),
+      authProvider: c.resolve<TokenAuthProvider>(),
+    ),
   );
+  register<AuthSession>((c) => AuthSession(c.resolve<TokenAuthProvider>()));
 
-  // ── Config Registry ───────────────────────────────────────────────────────
-  appContainer.register<ConfigRegistry>(
-    Lifetime.singleton,
-    (_) => ConfigRegistry(),
-  );
-
-  // ── Scheduler ─────────────────────────────────────────────────────────────
-  appContainer.register<DefaultScheduler>(
-    Lifetime.singleton,
-    (_) => DefaultScheduler(),
-  );
-
-  // ── App Lifecycle Tracker ─────────────────────────────────────────────────
-  appContainer.register<AppLifecycleTracker>(
-    Lifetime.singleton,
-    (_) => AppLifecycleTracker(),
-  );
-
-  // ── Router ────────────────────────────────────────────────────────────────
-  // Core's Router manages an in-process navigation stack with guards.
-  // go_router handles the Flutter widget-tree routing; this Router is used
-  // for guard-based programmatic navigation within domain/service layers.
-  appContainer.register<Router>(
-    Lifetime.singleton,
-    (_) => Router(),
-  );
-
-  // ── StateStore (register once you define AppState and AppAction) ─────────────
-  // StateStore<S, A> is generic — define your state and action types first.
-  //
-  // Example:
-  //   class AppState { final bool isLoggedIn; final User? user;
-  //     const AppState({this.isLoggedIn = false, this.user}); }
-  //   abstract class AppAction {}
-  //   class LoginAction extends AppAction { final User user; LoginAction(this.user); }
-  //   class LogoutAction extends AppAction {}
-  //
-  //   AppState appReducer(AppState state, AppAction action) {
-  //     if (action is LoginAction) return AppState(isLoggedIn: true, user: action.user);
-  //     if (action is LogoutAction) return const AppState();
-  //     return state;
-  //   }
-  //
-  //   appContainer.register<StateStore<AppState, AppAction>>(Lifetime.singleton,
-  //     (_) => StateStore(initial: const AppState(), reducer: appReducer));
-  //
-  // See syzygy_core_flutter lib/src/state/state_store.dart for the full API.
-
-  // ── AI Layer registrations (add after syzygy_ai_flutter is published to pub.dev) ──
-  // import 'package:syzygy_ai_flutter/syzygy_ai_flutter.dart';
-  //
-  // appContainer.register<LLMProvider>(Lifetime.singleton, (_) => DefaultLLMProvider());
-  // appContainer.register<DefaultAgent>(Lifetime.singleton, (c) =>
-  //     DefaultAgent(llm: c.resolve<LLMProvider>()));
-  // appContainer.register<EmbeddingProvider>(Lifetime.singleton, (_) => DefaultEmbeddingProvider());
-  // appContainer.register<RAGProvider>(Lifetime.singleton, (c) =>
-  //     DefaultRAGProvider(embeddings: c.resolve<EmbeddingProvider>()));
-  // appContainer.register<MemoryManager>(Lifetime.singleton, (_) => DefaultMemoryManager());
-  // appContainer.register<NamespacedMemoryManager>(Lifetime.singleton, (c) =>
-  //     NamespacedMemoryManager(base: c.resolve<MemoryManager>()));
-
-  _isInitialized = true;
+  await appContainer.resolve<AuthSession>().restore();
 }
 
-/// Resets the DI container. Intended for use between tests.
-///
-/// Disposes the current container and replaces it with a fresh instance so
-/// that the next [initDI] call starts clean.
+/// Disposes everything registered so that [initDI] starts clean. For tests.
 Future<void> resetDI() async {
-  _appContainer.dispose();
-  _appContainer = Container();
-  _isInitialized = false;
+  if (_initialization != null) {
+    appContainer.resolve<AuthSession>().dispose();
+    appContainer.resolve<TokenAuthProvider>().dispose();
+    appContainer.resolve<HttpNetworkClient>().dispose();
+  }
+  _container.dispose();
+  _container = SyzygyContainer();
+  registeredResolvers.clear();
+  _initialization = null;
 }

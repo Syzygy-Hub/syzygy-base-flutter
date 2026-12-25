@@ -1,144 +1,164 @@
 #!/usr/bin/env bash
 #
-# setup.sh — renames this Flutter boilerplate project to a new app name.
+# Renames the Syzygy Base Flutter template to your app.
 #
-# Usage: ./setup.sh MyApp
+#   ./setup.sh --name "My App" --id com.example.myapp
+#   ./setup.sh --self-test    # runs a rename on a temporary copy and checks it
 #
+# Works with BSD (macOS) and GNU (Linux) tools.
 set -euo pipefail
 
-if [ $# -lt 1 ] || [ -z "${1:-}" ]; then
-  echo "Usage: ./setup.sh <NewAppName>"
-  echo "Example: ./setup.sh MyAwesomeApp"
+OLD_PACKAGE="syzygy_base"
+OLD_NAME="SyzygyBase"
+OLD_ID="com.syzygyhub.base"
+OLD_ID_PATH="com/syzygyhub/base"
+KOTLIN_ROOT="android/app/src/main/kotlin"
+
+cd "$(dirname "${BASH_SOURCE[0]}")"
+
+fail() {
+  echo "Error: $*" >&2
   exit 1
-fi
-
-# --self-test: copies the repo to a scratch directory, runs the rename
-# end-to-end there, and verifies no leftover "boilerplate" strings remain
-# (aside from this script's own source and the README, which intentionally
-# keep the original project name). Does not touch the real working tree.
-if [ "$1" = "--self-test" ]; then
-  SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-  SCRATCH_DIR="$(mktemp -d)"
-  trap 'rm -rf "$SCRATCH_DIR"' EXIT
-
-  rsync -a \
-    --exclude='.git' --exclude='build' --exclude='.dart_tool' \
-    --exclude='.idea' --exclude='android/.gradle' --exclude='ios/Pods' \
-    --exclude='.flutter-plugins*' --exclude='.cxx' \
-    --exclude='ios/Flutter/Generated.xcconfig' \
-    --exclude='ios/Flutter/flutter_export_environment.sh' \
-    "$SCRIPT_DIR/" "$SCRATCH_DIR/"
-
-  (cd "$SCRATCH_DIR" && bash setup.sh SelfTestApp)
-
-  leftovers="$(
-    grep -rniI "boilerplate" "$SCRATCH_DIR" \
-      --exclude-dir=.git --exclude=setup.sh --exclude=README.md || true
-  )"
-
-  if [ -n "$leftovers" ]; then
-    echo "Self-test FAILED: leftover 'boilerplate' strings found:"
-    echo "$leftovers"
-    exit 1
-  fi
-
-  echo "Self-test PASSED: no leftover 'boilerplate' strings after rename."
-  exit 0
-fi
-
-NEW_NAME="$1"
-
-if [[ ! "$NEW_NAME" =~ ^[A-Za-z][A-Za-z0-9]*$ ]]; then
-  echo "Error: app name must be alphanumeric, PascalCase, no spaces (e.g. MyAwesomeApp)."
-  exit 1
-fi
-
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-cd "$SCRIPT_DIR"
-
-OLD_LOWER="boilerplate"
-OLD_TITLE="Boilerplate"
-
-# snake_case package name, e.g. MyAwesomeApp -> my_awesome_app
-NEW_PACKAGE="$(echo "$NEW_NAME" | sed -E 's/([a-z0-9])([A-Z])/\1_\2/g' | tr '[:upper:]' '[:lower:]')"
-# lowercase, no separators, for application/bundle IDs, e.g. MyAwesomeApp -> myawesomeapp
-NEW_ID_SEGMENT="$(echo "$NEW_NAME" | tr '[:upper:]' '[:lower:]')"
-NEW_TITLE="$NEW_NAME"
-
-echo "Renaming project:"
-echo "  package name (pubspec/imports): $OLD_LOWER -> $NEW_PACKAGE"
-echo "  application/bundle id segment:  $OLD_LOWER -> $NEW_ID_SEGMENT"
-echo "  display name / title:           $OLD_TITLE -> $NEW_TITLE"
-echo
-
-is_macos=false
-if [[ "$(uname)" == "Darwin" ]]; then
-  is_macos=true
-fi
-
-sed_inplace() {
-  local pattern="$1"
-  local file="$2"
-  if $is_macos; then
-    sed -i '' -E "$pattern" "$file"
-  else
-    sed -i -E "$pattern" "$file"
-  fi
 }
 
-# Directories to exclude from the text-replacement scan.
-EXCLUDE_DIRS=(
-  ".git"
-  "build"
-  ".dart_tool"
-  ".idea"
-  "android/.gradle"
-  "ios/Pods"
-)
+usage() {
+  fail 'usage: ./setup.sh --name "My App" --id com.example.myapp'
+}
 
-find_args=(".")
-for dir in "${EXCLUDE_DIRS[@]}"; do
-  find_args+=(-path "./$dir" -prune -o)
+already_set_up() {
+  ! grep -q "^name: ${OLD_PACKAGE}\$" pubspec.yaml
+}
+
+self_test() {
+  if already_set_up; then
+    echo "Project is already set up; nothing to test."
+    exit 0
+  fi
+  # Left in the temporary folder for inspection.
+  scratch="$(mktemp -d "${TMPDIR:-/tmp}/setup-test.XXXXXX")"
+  # Copy the sources without build output or machine-specific generated files.
+  COPYFILE_DISABLE=1 tar --exclude=./.git --exclude=./build \
+    --exclude=./.dart_tool --exclude=./.idea --exclude=./android/.gradle \
+    --exclude=./android/.kotlin --exclude=./android/local.properties \
+    --exclude=./android/key.properties --exclude=./ios/Pods \
+    --exclude=./ios/.symlinks --exclude=./ios/Flutter/ephemeral \
+    --exclude=./ios/Flutter/Generated.xcconfig \
+    --exclude=./ios/Flutter/flutter_export_environment.sh \
+    --exclude=.flutter-plugins-dependencies \
+    -cf - . | tar -xf - -C "$scratch"
+
+  bash "$scratch/setup.sh" --name "Acme Notes" --id com.example.acmenotes
+
+  leftovers="$(grep -rnIiE \
+    'syzygy_base|syzygybase|syzygy[ -]base|com[./]syzygyhub|com[./]aks([^a-z0-9]|$)' \
+    "$scratch" --exclude=setup.sh --exclude=README.md --exclude=CHANGELOG.md \
+    || true)"
+  [ -z "$leftovers" ] || fail "old names remain:
+$leftovers"
+  [ -f "$scratch/$KOTLIN_ROOT/com/example/acmenotes/MainActivity.kt" ] ||
+    fail "MainActivity.kt was not moved"
+  [ ! -e "$scratch/$KOTLIN_ROOT/com/syzygyhub" ] ||
+    fail "the old package folder remains"
+  if bash "$scratch/setup.sh" --name "Again" --id com.example.again \
+    >/dev/null 2>&1; then
+    fail "a second run was not refused"
+  fi
+  echo "Self-test passed. Copy: $scratch"
+}
+
+NAME=""
+ID=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --name) [ $# -ge 2 ] || usage; NAME="$2"; shift 2 ;;
+    --id) [ $# -ge 2 ] || usage; ID="$2"; shift 2 ;;
+    --self-test) self_test; exit 0 ;;
+    *) usage ;;
+  esac
+done
+[ -n "$NAME" ] && [ -n "$ID" ] || usage
+
+already_set_up && fail "this project has already been set up."
+
+# The name goes into Dart, XML, plist and YAML, so keep it to safe characters.
+name_pattern='^[A-Za-z][A-Za-z0-9]*( [A-Za-z0-9]+)*$'
+[[ "$NAME" =~ $name_pattern ]] ||
+  fail "--name must start with a letter and use only letters, digits and single spaces."
+# Lowercase letters and digits only: valid for both Android and iOS.
+id_pattern='^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)+$'
+[[ "$ID" =~ $id_pattern ]] ||
+  fail "--id must look like com.example.myapp (lowercase letters and digits)."
+reserved=" abstract assert boolean break byte case catch char class const continue default do double else enum extends final finally float for goto if implements import instanceof int interface long native new package private protected public return short static strictfp super switch synchronized this throw throws transient try void volatile while fun in is object typealias val var when "
+for segment in ${ID//./ }; do
+  [[ "$reserved" != *" $segment "* ]] ||
+    fail "--id segment '$segment' is a Java or Kotlin keyword."
 done
 
-# 1) Replace all textual occurrences of the old package/id/title across
-#    source, config, and CI files.
-files_to_edit=()
-while IFS= read -r -d '' f; do
-  files_to_edit+=("$f")
-done < <(
-  find "${find_args[@]}" -type f \( \
-      -name "*.dart" -o -name "*.yaml" -o -name "*.yml" -o \
-      -name "*.gradle" -o -name "*.gradle.kts" -o -name "*.xml" -o \
-      -name "*.plist" -o -name "*.pbxproj" -o -name "*.kt" -o \
-      -name "*.properties" -o -name "*.entitlements" \
-    \) -print0
-)
-
-for f in "${files_to_edit[@]}"; do
-  grep -qi "$OLD_LOWER" "$f" 2>/dev/null || continue
-  sed_inplace "s/${OLD_TITLE}/${NEW_TITLE}/g" "$f"
-  sed_inplace "s/${OLD_LOWER}/${NEW_PACKAGE}/g" "$f"
-done
-
-# com.aks.boilerplate -> com.aks.<id_segment> (application/bundle identifiers
-# must not contain underscores, so this is handled separately from the
-# generic package-name substitution above).
-for f in "${files_to_edit[@]}"; do
-  grep -q "com\.aks\.${NEW_PACKAGE}" "$f" 2>/dev/null || continue
-  sed_inplace "s/com\.aks\.${NEW_PACKAGE}/com.aks.${NEW_ID_SEGMENT}/g" "$f"
-done
-
-# 2) Move the Android Kotlin package folder to match the new applicationId.
-OLD_KOTLIN_DIR="android/app/src/main/kotlin/com/aks/${OLD_LOWER}"
-NEW_KOTLIN_DIR="android/app/src/main/kotlin/com/aks/${NEW_ID_SEGMENT}"
-if [ -d "$OLD_KOTLIN_DIR" ]; then
-  mkdir -p "$(dirname "$NEW_KOTLIN_DIR")"
-  git mv "$OLD_KOTLIN_DIR" "$NEW_KOTLIN_DIR" 2>/dev/null || mv "$OLD_KOTLIN_DIR" "$NEW_KOTLIN_DIR"
+# FooBar or Foo Bar -> foo_bar
+PACKAGE="$(printf '%s' "$NAME" |
+  sed -E 's/([a-z0-9])([A-Z])/\1_\2/g; s/ +/_/g' |
+  tr '[:upper:]' '[:lower:]')"
+case " flutter flutter_test flutter_bloc flutter_lints flutter_secure_storage go_router test dart assert break case catch class const continue default do else enum extends false final finally for if in is new null rethrow return super switch this throw true try var void while with syzygy_foundation_flutter syzygy_core_flutter syzygy_services_flutter syzygy_ui_flutter " in
+  *" $PACKAGE "*) fail "--name gives the reserved package name '$PACKAGE'." ;;
+esac
+if [ "$PACKAGE" = "$OLD_PACKAGE" ] || [ "$NAME" = "$OLD_NAME" ] ||
+  [ "$ID" = "$OLD_ID" ]; then
+  fail "choose a name and id different from the template's."
 fi
+SLUG="${PACKAGE//_/-}"
 
-# 3) Make sure the script remains executable.
-chmod +x "$SCRIPT_DIR/setup.sh"
+# Check every expected pattern before changing anything.
+expect() {
+  [ -f "$1" ] || fail "expected file not found: $1"
+  grep -qF -- "$2" "$1" || fail "expected '$2' in $1"
+}
+expect pubspec.yaml "name: $OLD_PACKAGE"
+expect pubspec.yaml "description: "
+expect syzygy.yml "name: syzygy-base-flutter"
+expect lib/core/constants/app_constants.dart "'$OLD_NAME'"
+expect android/app/build.gradle.kts "namespace = \"$OLD_ID\""
+expect android/app/build.gradle.kts "applicationId = \"$OLD_ID\""
+expect android/app/src/main/AndroidManifest.xml "android:label=\"$OLD_NAME\""
+expect "$KOTLIN_ROOT/$OLD_ID_PATH/MainActivity.kt" "package $OLD_ID"
+expect ios/Runner/Info.plist "<string>$OLD_NAME</string>"
+expect ios/Runner.xcodeproj/project.pbxproj "PRODUCT_BUNDLE_IDENTIFIER = $OLD_ID;"
 
-echo "Done. '$OLD_LOWER'/'$OLD_TITLE' references have been renamed to '$NEW_PACKAGE'/'$NEW_TITLE'."
-echo "Next steps: flutter pub get && flutter run"
+# edit <file> <sed expression>...
+edit() {
+  local file="$1" expression
+  shift
+  local args=()
+  for expression in "$@"; do args+=(-e "$expression"); done
+  sed "${args[@]}" "$file" >"$file.new"
+  mv "$file.new" "$file"
+}
+
+old_id_regex="${OLD_ID//./\\.}"
+
+edit pubspec.yaml "s/^name: $OLD_PACKAGE\$/name: $PACKAGE/" \
+  "s/^description: .*/description: '$NAME'/"
+edit syzygy.yml "s/^name: syzygy-base-flutter\$/name: $SLUG/"
+while IFS= read -r file; do
+  edit "$file" "s/package:$OLD_PACKAGE\//package:$PACKAGE\//g"
+done < <(grep -rl "package:$OLD_PACKAGE/" lib test)
+edit lib/core/constants/app_constants.dart "s/'$OLD_NAME'/'$NAME'/"
+edit android/app/build.gradle.kts "s/\"$old_id_regex\"/\"$ID\"/g"
+edit android/app/src/main/AndroidManifest.xml \
+  "s/android:label=\"$OLD_NAME\"/android:label=\"$NAME\"/"
+edit ios/Runner/Info.plist "s/<string>$OLD_NAME<\/string>/<string>$NAME<\/string>/g"
+edit ios/Runner.xcodeproj/project.pbxproj "s/$old_id_regex/$ID/g"
+
+# Move MainActivity to the folder of the new package.
+new_dir="$KOTLIN_ROOT/$(printf '%s' "$ID" | tr . /)"
+mkdir -p "$new_dir"
+mv "$KOTLIN_ROOT/$OLD_ID_PATH/MainActivity.kt" "$new_dir/MainActivity.kt"
+edit "$new_dir/MainActivity.kt" "s/^package $old_id_regex\$/package $ID/"
+# rmdir only removes folders that are now empty.
+dir="$KOTLIN_ROOT/$OLD_ID_PATH"
+while [ "$dir" != "$KOTLIN_ROOT" ]; do
+  rmdir "$dir" 2>/dev/null || break
+  dir="$(dirname "$dir")"
+done
+
+echo "Set up '$NAME' ($ID, package $PACKAGE)."
+echo "Next: flutter pub get && flutter run"
