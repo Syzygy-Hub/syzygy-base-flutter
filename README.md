@@ -121,4 +121,4 @@ See [CHANGELOG.md](CHANGELOG.md) for release history. Releases are tagged and pu
 
 ## License
 
-MIT — see [LICENSE](LICENSE) for details.
+MIT. Copyright (c) 2026 [Ayush Kumar Sethi](https://github.com/aks5686). See [LICENSE](LICENSE).

@@ -1,13 +1,23 @@
-layer: base
+name: syzygy-base-flutter
+type: base
+platform: flutter
+language: dart
+package_manager: pub.dev
+license: MIT
 version: 3.0.0
 syzygy_foundation: "3.0.0"
-syzygy_core: "3.0.0"
-syzygy_services: "3.0.0"
-syzygy_ai: "3.0.0"
-syzygy_ui: "3.0.0"
 contracts:
   - foundation
   - core
   - services
   - ai
   - ui
+dependencies:
+  - name: syzygy-core-flutter
+    version: "3.0.0"
+  - name: syzygy-services-flutter
+    version: "3.0.0"
+  - name: syzygy-ai-flutter
+    version: "3.0.0"
+  - name: syzygy-ui-flutter
+    version: "3.0.0"
