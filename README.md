@@ -1,4 +1,4 @@
-[![Flutter](https://img.shields.io/badge/Flutter-Dart-7F77DD?style=flat)](https://flutter.dev/) [![Dart](https://img.shields.io/badge/Dart-3.0-1D9E75?logo=dart&logoColor=white&style=flat)](https://dart.dev) [![CI](https://img.shields.io/github/actions/workflow/status/Syzygy-Hub/syzygy-base-flutter/ci.yml?label=ci&style=flat)](https://github.com/Syzygy-Hub/syzygy-base-flutter/actions/workflows/ci.yml) [![Version](https://img.shields.io/badge/version-3.0.0-D85A30?style=flat)](https://github.com/Syzygy-Hub/syzygy-base-flutter/releases) [![License](https://img.shields.io/badge/License-MIT-green?style=flat)](LICENSE)
+[![Flutter](https://img.shields.io/badge/Flutter-Dart-7F77DD?style=flat)](https://flutter.dev/) [![Dart](https://img.shields.io/badge/Dart-3.9-1D9E75?logo=dart&logoColor=white&style=flat)](https://dart.dev) [![CI](https://img.shields.io/github/actions/workflow/status/Syzygy-Hub/syzygy-base-flutter/ci.yml?label=ci&style=flat)](https://github.com/Syzygy-Hub/syzygy-base-flutter/actions/workflows/ci.yml) [![Version](https://img.shields.io/badge/version-3.5.0-D85A30?style=flat)](https://github.com/Syzygy-Hub/syzygy-base-flutter/releases) [![License](https://img.shields.io/badge/License-MIT-green?style=flat)](LICENSE)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Syzygy-Hub/.github/main/brand/assets/banners/syzygy-banner-dark-1200.png">
@@ -7,118 +7,88 @@
 
 # syzygy-base-flutter
 
-A template Flutter app (Dart) that wires all 5 Syzygy layers via the Core DI Container.
-
-## About
-
-syzygy-base-flutter is the starting point for any Syzygy-based mobile application. It ships with all 5 Syzygy layers pre-wired through Core's DI Container, a GoRouter navigation setup with an auth guard, and a SyzygyThemeProvider applied via `MaterialApp.builder`. Clone the repo, run `setup.sh` with your app name and bundle ID, and your project is ready to build on.
-
-## Platforms
-
-| Platform | Version | Status |
-|---|---|---|
-| iOS | 16.0+ | ✅ Supported |
-| Android | 8.0+ (API 26) | ✅ Supported |
+A starter Flutter app with login, session handling, navigation and light/dark theming, built on the Syzygy Foundation, Core, Services and UI libraries (3.5.0).
 
 ## Requirements
 
-- Flutter 3.35.0+
-- Dart 3.0+
-- iOS 16.0+ / Android API 26+
-- Xcode 16+ (iOS builds)
-- Android Studio (Android builds)
+- Flutter 3.35.0+ (Dart 3.9+)
+- iOS 15.0+ with Xcode 16+
+- Android 7.0+ (API 24) with Android Studio
 
-## Installation
+## Get started
 
-1. Clone this repo:
-   ```sh
-   git clone https://github.com/Syzygy-Hub/syzygy-base-flutter.git
-   ```
-2. Rename the project to your app:
-   ```sh
-   ./setup.sh YourAppName com.your.bundle
-   ```
-3. Fetch dependencies:
-   ```sh
-   flutter pub get
-   ```
-4. Run the app:
-   ```sh
-   flutter run
-   ```
-
-## Architecture
-
-syzygy-base-flutter depends on all 5 Syzygy layers via pub.dev. Each layer is pinned at `^3.0.0` in `pubspec.yaml`:
-
-```yaml
-dependencies:
-  syzygy_foundation: ^3.0.0
-  syzygy_core: ^3.0.0
-  syzygy_services: ^3.0.0
-  syzygy_ai: ^3.0.0
-  syzygy_ui: ^3.0.0
+```sh
+git clone https://github.com/Syzygy-Hub/syzygy-base-flutter.git
+cd syzygy-base-flutter
+./setup.sh --name "My App" --id com.example.myapp
+flutter pub get
+flutter run --dart-define-from-file=config/dev.json
 ```
 
-**DI wiring** lives in `lib/di/`. Call `initDI()` before `runApp` to register all singletons into the Core Container.
+`setup.sh` sets the display name, Dart package name, Android application id and iOS bundle id, and moves the Kotlin package folder. `--name` takes letters, digits and spaces; `--id` takes lowercase letters and digits separated by dots. It runs once.
 
-**Entry point:** `lib/main.dart`
+### Demo login
 
-**Navigation:** GoRouter configured in `lib/navigation/`, with an auth guard that checks `TokenAuthProvider.state` to gate the home screen.
+In a debug build with no API base URL, the login screen says "Demo mode" and accepts `demo@syzygy.dev` / `demo1234`. No server is contacted. Release builds do not have a demo login.
 
-## Contents
+## Point it at your server
+
+Set `API_BASE_URL` in `config/dev.json` and `config/prod.json`, then pass the matching file:
+
+```sh
+flutter run --dart-define-from-file=config/dev.json
+flutter build appbundle --dart-define-from-file=config/prod.json
+```
+
+The URL must use `https` (debug builds also accept `http` for a local server). A release build with no usable URL refuses login with "API base URL not configured".
+
+| Request | Body | Response |
+|---|---|---|
+| `POST {base}/auth/login` | JSON `{"email", "password"}` | `{"access_token", "refresh_token", "expires_in"}` |
+| `POST {base}/auth/refresh` | form `grant_type=refresh_token&refresh_token=...` | same as login |
+| `POST {base}/auth/logout` | JSON `{"refresh_token"}`, bearer access token | ignored |
+
+A 400, 401 or 403 from login is shown as wrong credentials. Only a 400 or 401 from refresh signs the user out; offline and 5xx errors keep the session. Logout always succeeds locally, even offline.
+
+For your own API calls, resolve `AuthenticatedNetworkClient`: it adds the bearer token for the base URL's host over https and refreshes it once on a 401.
+
+## Structure
 
 ```
+config/              dev and prod values
 lib/
-├── core/           # App-level abstractions and base classes
-├── design_system/  # Design tokens and component overrides
-├── di/             # DI container setup and module registration
-├── features/       # Feature folders (add your screens here)
-├── navigation/     # GoRouter configuration and route definitions
-├── network/        # Network client configuration
-├── storage/        # Storage provider setup
-├── theme/          # SyzygyThemeProvider integration
-└── utils/          # Shared utility functions
+├── main.dart        startup: DI, session restore, crash handlers
+├── app.dart         MaterialApp and Syzygy theme
+├── config/          AppConfig
+├── core/            constants and the crash-reporting hook
+├── di/              all registrations, in order
+├── features/        auth, home, settings
+└── navigation/      go_router routes and the auth redirect
+test/                auth, DI and widget tests
 ```
 
-## Usage
+## Before you release
 
-### Accessing the DI container
+- **Android signing:** copy `android/key.properties.example` to `android/key.properties` and fill it in. Without it, release builds are debug-signed and cannot be published.
+- **iOS signing:** choose your team in Xcode (none is set).
+- **Crash reporting:** replace `NoOpCrashReporter` in `lib/di/app_module.dart` with your `CrashReporter`.
+- **Icons:** replace the placeholder app icons.
+- **R8:** add keep rules to `android/app/proguard-rules.pro` if your native code needs them.
 
-```dart
-// Resolve a registered singleton anywhere in the app
-final logger = appContainer.resolve<Logger>();
-final auth = appContainer.resolve<TokenAuthProvider>();
+The app adds no log destination in release builds.
+
+## Checks
+
+```sh
+dart format --set-exit-if-changed lib test
+flutter analyze
+flutter test
 ```
-
-### Applying the theme
-
-`SyzygyThemeProvider` wraps the widget tree via `MaterialApp.builder`:
-
-```dart
-MaterialApp.router(
-  builder: (context, child) => SyzygyThemeProvider(
-    theme: SyzygyTheme.defaultTheme,
-    child: child!,
-  ),
-  ...
-)
-```
-
-Access the current theme anywhere in the tree:
-
-```dart
-final theme = SyzygyThemeProvider.of(context);
-```
-
-## Contributing
-
-Open a pull request against `main`. All branches run CI via the shared Hub reusable workflow. Follow the existing code style and ensure `flutter analyze` passes before requesting review.
 
 ## Releases
 
-See [CHANGELOG.md](CHANGELOG.md) for release history. Releases are tagged and published to GitHub Releases.
+See [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
-MIT — see [LICENSE](LICENSE) for details.
+MIT. Copyright (c) 2026 [Ayush Kumar Sethi](https://github.com/aks5686). See [LICENSE](LICENSE).

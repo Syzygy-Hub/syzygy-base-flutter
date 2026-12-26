@@ -5,9 +5,19 @@ on:
     branches: ['**']
     tags-ignore: ['*']
 
+permissions:
+  contents: read
+
 jobs:
   ci:
     uses: Syzygy-Hub/.github/.github/workflows/flutter-ci.yml@main
     with:
       flutter_version: '3.35.0'
       coverage: false
+
+  setup-script:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run setup.sh on a copy
+        run: ./setup.sh --self-test

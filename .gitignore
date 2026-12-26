@@ -121,3 +121,14 @@ app.*.symbols
 !**/ios/**/default.perspectivev3
 !/packages/flutter_tools/test/data/dart_dependencies_test/**/.packages
 !/dev/ci/**/Gemfile.lock
+
+# Syzygy required entries
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+.vscode/
+*.swo
+*~
+local.properties
+.swiftpm/

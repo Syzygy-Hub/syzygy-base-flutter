@@ -1,65 +1,27 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:syzygy_base/config/app_config.dart';
 import 'package:syzygy_base/di/app_module.dart';
-import 'package:syzygy_core_flutter/syzygy_core_flutter.dart';
-// StorageProvider is a Foundation contract not re-exported by the higher layers.
-import 'package:syzygy_foundation_flutter/syzygy_foundation_flutter.dart'
-    show StorageProvider;
-import 'package:syzygy_services_flutter/syzygy_services_flutter.dart';
+
+import '../support/fakes.dart';
 
 void main() {
-  tearDown(() async {
-    await resetDI();
+  tearDown(resetDI);
+
+  test('every registered type resolves', () async {
+    await initDI(config: AppConfig(), secureStore: FakeSecureStore());
+
+    expect(registeredResolvers, isNotEmpty);
+    for (final resolve in registeredResolvers) {
+      expect(resolve, returnsNormally);
+    }
   });
 
-  group('DI Graph', () {
-    setUp(() async {
-      await initDI();
-    });
+  test('concurrent initialisation registers once', () async {
+    final store = FakeSecureStore();
+    final first = initDI(config: AppConfig(), secureStore: store);
+    final second = initDI(config: AppConfig(), secureStore: store);
 
-    test('resolves Logger without throwing', () {
-      expect(() => appContainer.resolve<Logger>(), returnsNormally);
-    });
-
-    test('resolves DefaultScheduler without throwing', () {
-      expect(() => appContainer.resolve<DefaultScheduler>(), returnsNormally);
-    });
-
-    test('resolves ConfigRegistry without throwing', () {
-      expect(() => appContainer.resolve<ConfigRegistry>(), returnsNormally);
-    });
-
-    test('resolves HttpNetworkClient without throwing', () {
-      expect(() => appContainer.resolve<HttpNetworkClient>(), returnsNormally);
-    });
-
-    test('resolves StorageProvider without throwing', () {
-      expect(() => appContainer.resolve<StorageProvider>(), returnsNormally);
-    });
-
-    test('resolves TokenAuthProvider without throwing', () {
-      expect(() => appContainer.resolve<TokenAuthProvider>(), returnsNormally);
-    });
-
-    test('resolves EventBus without throwing', () {
-      expect(() => appContainer.resolve<EventBus>(), returnsNormally);
-    });
-
-    test('resolves InMemoryFeatureFlagProvider without throwing', () {
-      expect(
-        () => appContainer.resolve<InMemoryFeatureFlagProvider>(),
-        returnsNormally,
-      );
-    });
-
-    test('resolves AppLifecycleTracker without throwing', () {
-      expect(
-        () => appContainer.resolve<AppLifecycleTracker>(),
-        returnsNormally,
-      );
-    });
-
-    test('resolves Router without throwing', () {
-      expect(() => appContainer.resolve<Router>(), returnsNormally);
-    });
+    expect(identical(first, second), isTrue);
+    await first;
   });
 }
