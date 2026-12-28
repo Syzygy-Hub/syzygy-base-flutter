@@ -4,6 +4,23 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [3.5.7] - Unreleased
+
+The template is now a skeleton: it wires up every layer and has no feature screens. For a full app, see [syzygy-example-flutter](https://github.com/Syzygy-Hub/syzygy-example-flutter). 3.5.0 is unchanged.
+
+### Added
+- The AI layer, with the fake provider and in-memory memory
+- An online/offline detector the app reports to, analytics written to the console in debug builds, and Core's router
+- The app lifecycle is forwarded to Core's `AppLifecycleTracker`
+- A blank start screen showing the app's name
+
+### Changed
+- README describes the structure, start-up order, registrations and how to add a first feature
+- `setup.sh` refuses names containing the template's own name and ids under `syzygy` or `syzygyhub`
+
+### Removed
+- **Breaking:** the auth, home and settings features (sign-in, demo login, `AuthRepository`, `AuthSession`, the auth redirect), with their tests
+
 ## [3.5.0] - 2026-12-26
 
 ### Added

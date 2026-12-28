@@ -445,6 +445,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.4.1"
+  syzygy_ai_flutter:
+    dependency: "direct main"
+    description:
+      name: syzygy_ai_flutter
+      sha256: e363b3a19c56cf3442065e78dbb705e240db28e67f653cab7530c23d740871c6
+      url: "https://pub.dev"
+    source: hosted
+    version: "3.5.0"
   syzygy_core_flutter:
     dependency: "direct main"
     description:

@@ -29,9 +29,6 @@ class AppConfig {
 
   final bool isDebugBuild;
 
-  /// Demo login: debug builds without a base URL only.
-  bool get isDemo => isDebugBuild && apiBaseUrl.isEmpty;
-
   /// Whether [apiBaseUrl] may receive credentials: an absolute https URL, or
   /// http in debug builds for a local server.
   bool get hasUsableBaseUrl {

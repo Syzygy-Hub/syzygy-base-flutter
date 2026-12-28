@@ -29,14 +29,8 @@ already_set_up() {
   ! grep -q "^name: ${OLD_PACKAGE}\$" pubspec.yaml
 }
 
-self_test() {
-  if already_set_up; then
-    echo "Project is already set up; nothing to test."
-    exit 0
-  fi
-  # Left in the temporary folder for inspection.
-  scratch="$(mktemp -d "${TMPDIR:-/tmp}/setup-test.XXXXXX")"
-  # Copy the sources without build output or machine-specific generated files.
+# Copies the sources without build output or machine-specific generated files.
+copy_project() {
   COPYFILE_DISABLE=1 tar --exclude=./.git --exclude=./build \
     --exclude=./.dart_tool --exclude=./.idea --exclude=./android/.gradle \
     --exclude=./android/.kotlin --exclude=./android/local.properties \
@@ -45,7 +39,29 @@ self_test() {
     --exclude=./ios/Flutter/Generated.xcconfig \
     --exclude=./ios/Flutter/flutter_export_environment.sh \
     --exclude=.flutter-plugins-dependencies \
-    -cf - . | tar -xf - -C "$scratch"
+    -cf - . | tar -xf - -C "$1"
+}
+
+# check_name <name> <id> accepted|refused
+check_name() {
+  local copy result=refused
+  copy="$(mktemp -d "${TMPDIR:-/tmp}/setup-test.XXXXXX")"
+  copy_project "$copy"
+  if bash "$copy/setup.sh" --name "$1" --id "$2" >/dev/null 2>&1; then
+    result=accepted
+  fi
+  rm -rf "$copy"
+  [ "$result" = "$3" ] || fail "--name '$1' --id $2 was $result"
+}
+
+self_test() {
+  if already_set_up; then
+    echo "Project is already set up; nothing to test."
+    exit 0
+  fi
+  # Left in the temporary folder for inspection.
+  scratch="$(mktemp -d "${TMPDIR:-/tmp}/setup-test.XXXXXX")"
+  copy_project "$scratch"
 
   bash "$scratch/setup.sh" --name "Acme Notes" --id com.example.acmenotes
 
@@ -59,6 +75,13 @@ $leftovers"
     fail "MainActivity.kt was not moved"
   [ ! -e "$scratch/$KOTLIN_ROOT/com/syzygyhub" ] ||
     fail "the old package folder remains"
+  # Name checks, each on a fresh copy of the untouched project.
+  check_name "Syzygy Notes" com.example.syzygynotes accepted
+  check_name "My SyzygyBase" com.example.mine refused
+  check_name "Syzygy Base" com.example.mine refused
+  check_name "My App" com.example.syzygybase refused
+  check_name "My App" com.syzygyhub.mine refused
+  check_name "My App" com.syzygy.mine refused
   if bash "$scratch/setup.sh" --name "Again" --id com.example.again \
     >/dev/null 2>&1; then
     fail "a second run was not refused"
@@ -101,10 +124,12 @@ PACKAGE="$(printf '%s' "$NAME" |
 case " flutter flutter_test flutter_bloc flutter_lints flutter_secure_storage go_router test dart assert break case catch class const continue default do else enum extends false final finally for if in is new null rethrow return super switch this throw true try var void while with syzygy_foundation_flutter syzygy_core_flutter syzygy_services_flutter syzygy_ui_flutter " in
   *" $PACKAGE "*) fail "--name gives the reserved package name '$PACKAGE'." ;;
 esac
-if [ "$PACKAGE" = "$OLD_PACKAGE" ] || [ "$NAME" = "$OLD_NAME" ] ||
-  [ "$ID" = "$OLD_ID" ]; then
-  fail "choose a name and id different from the template's."
-fi
+# The template's own name would survive the rename.
+squashed="$(printf '%s %s' "$NAME" "$ID" | tr -d ' ._' | tr '[:upper:]' '[:lower:]')"
+[[ "$squashed" != *syzygybase* && "$ID" != "$OLD_ID" ]] ||
+  fail "choose a name and id that do not contain the template's name."
+[[ ! "$ID" =~ (^|\.)syzygy(hub)?(\.|$) ]] ||
+  fail "--id must not be under 'syzygy' or 'syzygyhub'."
 SLUG="${PACKAGE//_/-}"
 
 # Check every expected pattern before changing anything.

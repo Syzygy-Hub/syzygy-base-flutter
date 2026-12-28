@@ -4,13 +4,14 @@ platform: flutter
 language: dart
 package_manager: pub.dev
 license: MIT
-version: 3.5.0
+version: 3.5.7
 syzygy_foundation: "3.5.0"
 contracts:
   - foundation
   - core
   - services
   - ui
+  - ai
 dependencies:
   - name: syzygy-foundation-flutter
     version: "3.5.0"
@@ -19,4 +20,6 @@ dependencies:
   - name: syzygy-services-flutter
     version: "3.5.0"
   - name: syzygy-ui-flutter
+    version: "3.5.0"
+  - name: syzygy-ai-flutter
     version: "3.5.0"

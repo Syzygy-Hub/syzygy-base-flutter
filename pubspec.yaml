@@ -1,8 +1,8 @@
 name: syzygy_base
-description: 'Syzygy Base - a starter app with login, session, navigation and theming built on the Syzygy libraries.'
+description: 'Syzygy Base - an app skeleton that wires up the Syzygy libraries.'
 publish_to: 'none'
 
-version: 3.5.0+1
+version: 3.5.7+1
 
 environment:
   sdk: '>=3.9.0 <4.0.0'
@@ -17,6 +17,7 @@ dependencies:
   syzygy_core_flutter: 3.5.0
   syzygy_services_flutter: 3.5.0
   syzygy_ui_flutter: 3.5.0
+  syzygy_ai_flutter: 3.5.0
 
   # Keychain / Keystore backing for Services' SecureStoreAdapter
   flutter_secure_storage: ^10.3.4

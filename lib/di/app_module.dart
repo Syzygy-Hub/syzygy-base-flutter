@@ -1,16 +1,14 @@
 import 'package:flutter/foundation.dart';
+import 'package:syzygy_ai_flutter/syzygy_ai_flutter.dart';
 import 'package:syzygy_core_flutter/syzygy_core_flutter.dart';
 import 'package:syzygy_foundation_flutter/syzygy_foundation_flutter.dart'
-    show StorageProvider;
+    show AnalyticsProvider, ConnectivityProvider, StorageProvider;
 import 'package:syzygy_services_flutter/syzygy_services_flutter.dart';
 
 import '../config/app_config.dart';
 import '../core/crash_reporting.dart';
-import '../features/auth/data/auth_repository.dart';
-import '../features/auth/data/auth_session.dart';
-import '../features/auth/data/demo_transport.dart';
-import '../features/auth/data/secure_store.dart';
-import '../features/auth/domain/auth_repository.dart';
+import '../core/log_analytics.dart';
+import '../core/secure_store.dart';
 
 SyzygyContainer _container = SyzygyContainer();
 
@@ -23,7 +21,7 @@ final List<Object Function()> registeredResolvers = [];
 
 Future<void>? _initialization;
 
-/// Registers every dependency, then restores the saved session. Await it before
+/// Registers every dependency, then restores any saved token. Await it before
 /// showing the first screen. Later calls return the same future.
 ///
 /// The arguments replace the platform defaults in tests.
@@ -39,32 +37,25 @@ Future<void> _init(
   HttpTransport? transport,
 ) async {
   final appConfig = config ?? AppConfig.fromEnvironment();
-  // The literal kDebugMode lets release builds drop the demo code.
-  final demo = kDebugMode && appConfig.isDemo;
-  final baseUrl = demo ? DemoTransport.baseUrl : appConfig.apiBaseUrl;
 
   void register<T extends Object>(T Function(SyzygyContainer) factory) {
     _container.register<T>(Lifetime.singleton, factory);
     registeredResolvers.add(() => _container.resolve<T>());
   }
 
-  register<AppConfig>((_) => appConfig);
+  // Logging, configuration and crash reporting.
   register<Logger>((_) {
     final logger = Logger();
     // Release builds log nothing.
     if (kDebugMode) logger.addDestination(ConsoleLogDestination());
     return logger;
   });
+  register<AppConfig>((_) => appConfig);
   register<CrashReporter>((_) => const NoOpCrashReporter());
-  register<EventBus>((_) => EventBus());
-  register<ConfigRegistry>((_) => ConfigRegistry());
-  register<InMemoryFeatureFlagProvider>((_) => InMemoryFeatureFlagProvider());
-  register<DefaultScheduler>((_) => DefaultScheduler());
-  register<AppLifecycleTracker>((_) => AppLifecycleTracker());
+
+  // Services.
   register<SecureStoreAdapter>(
-    (_) =>
-        secureStore ??
-        FlutterSecureStoreAdapter(keyPrefix: demo ? 'demo.' : ''),
+    (_) => secureStore ?? const FlutterSecureStoreAdapter(),
   );
   register<StorageProvider>(
     (c) => SecureStorageProvider(
@@ -73,49 +64,68 @@ Future<void> _init(
     ),
   );
   register<HttpNetworkClient>(
-    (c) => HttpNetworkClient(
-      transport: demo ? DemoTransport() : transport,
-      logger: c.resolve<Logger>(),
-    ),
+    (c) => HttpNetworkClient(transport: transport, logger: c.resolve<Logger>()),
   );
   register<TokenAuthProvider>(
     (c) => TokenAuthProvider(
       storage: c.resolve<StorageProvider>(),
       refreshClient: c.resolve<HttpNetworkClient>(),
-      refreshConfig: demo || appConfig.hasUsableBaseUrl
-          ? TokenRefreshConfig(endpoint: '$baseUrl/auth/refresh')
+      refreshConfig: appConfig.hasUsableBaseUrl
+          ? TokenRefreshConfig(endpoint: '${appConfig.apiBaseUrl}/auth/refresh')
           : null,
       logger: c.resolve<Logger>(),
     ),
   );
   // Use this client for API calls that need the signed-in user.
   register<AuthenticatedNetworkClient>((c) {
-    final host = Uri.tryParse(baseUrl)?.host ?? '';
+    final host = Uri.tryParse(appConfig.apiBaseUrl)?.host ?? '';
     return AuthenticatedNetworkClient(
       c.resolve<HttpNetworkClient>(),
       c.resolve<TokenAuthProvider>(),
       [if (host.isNotEmpty) host],
     );
   });
-  register<AuthRepository>(
-    (c) => AuthRepositoryImpl(
-      config: appConfig,
-      baseUrl: baseUrl,
-      client: c.resolve<HttpNetworkClient>(),
-      authProvider: c.resolve<TokenAuthProvider>(),
+  // Stays `unknown` until the app's own detector calls `report`.
+  register<ReportedConnectivityProvider>((_) => ReportedConnectivityProvider());
+  register<ConnectivityProvider>(
+    (c) => c.resolve<ReportedConnectivityProvider>(),
+  );
+  register<AnalyticsProvider>((c) => LogAnalyticsProvider(c.resolve<Logger>()));
+
+  // Core.
+  register<EventBus>(
+    (c) => EventBus(
+      onHandlerError: (error, event) =>
+          c.resolve<Logger>().error('Event handler failed', error: error),
     ),
   );
-  register<AuthSession>((c) => AuthSession(c.resolve<TokenAuthProvider>()));
+  register<ConfigRegistry>(
+    (_) => ConfigRegistry(
+      environment:
+          appConfig.isDebugBuild && appConfig.environment == AppEnvironment.dev
+          ? SyzygyEnvironment.debug
+          : SyzygyEnvironment.production,
+    ),
+  );
+  register<InMemoryFeatureFlagProvider>((_) => InMemoryFeatureFlagProvider());
+  register<DefaultScheduler>((_) => DefaultScheduler());
+  register<AppLifecycleTracker>((_) => AppLifecycleTracker());
+  register<SyzygyRouter>((_) => SyzygyRouter());
 
-  await appContainer.resolve<AuthSession>().restore();
+  // AI: a fake provider that needs no key and sends nothing.
+  register<LLMProvider>((_) => const FakeLLMProvider());
+  register<NamespacedMemoryManager>((_) => InMemoryMemoryManager());
+
+  await appContainer.resolve<TokenAuthProvider>().restore();
 }
 
 /// Disposes everything registered so that [initDI] starts clean. For tests.
 Future<void> resetDI() async {
   if (_initialization != null) {
-    appContainer.resolve<AuthSession>().dispose();
     appContainer.resolve<TokenAuthProvider>().dispose();
     appContainer.resolve<HttpNetworkClient>().dispose();
+    appContainer.resolve<ReportedConnectivityProvider>().dispose();
+    appContainer.resolve<EventBus>().dispose();
   }
   _container.dispose();
   _container = SyzygyContainer();
