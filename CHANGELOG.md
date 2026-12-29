@@ -17,6 +17,7 @@ The template is now a skeleton: it wires up every layer and has no feature scree
 ### Changed
 - README describes the structure, start-up order, registrations and how to add a first feature
 - `setup.sh` refuses names containing the template's own name and ids under `syzygy` or `syzygyhub`
+- Android builds use NDK 28.2.13676358, the current Flutter default, instead of 29.0.13113456
 
 ### Fixed
 - `setup.sh` refuses an app name over 40 characters, and one that gives the package name of any Syzygy package, `syzygy_ai_flutter` included
