@@ -7,15 +7,35 @@
 
 # syzygy-base-flutter
 
-A Flutter app skeleton on the five Syzygy layers: Foundation, Core, Services, UI and AI. Configuration, crash reporting, navigation, theming and dependency injection are wired up; there are no feature screens. It launches to a blank start screen showing the app's name, needs no configuration and sends nothing.
+A Flutter app skeleton on the five Syzygy layers: Foundation, Core, Services, UI and AI.
 
-For a full app grown from this skeleton (sign-in, home, settings, AI chat and a demo mode), see [syzygy-example-flutter](https://github.com/Syzygy-Hub/syzygy-example-flutter).
+## About
+
+It is where a new app starts. Configuration, crash reporting, navigation, theming and dependency injection are wired up; there are no feature screens. It launches to a blank start screen showing the app's name, needs no configuration and sends nothing. For a full app grown from this skeleton (sign-in, home, settings, AI chat and a demo mode), see [syzygy-example-flutter](https://github.com/Syzygy-Hub/syzygy-example-flutter).
+
+## Platforms
+
+| Platform | Min Version | Package Manager | Status |
+|---|---|---|---|
+| Flutter (iOS and Android) | 3.35+ | pub | ✅ Supported |
 
 ## Requirements
 
 - Flutter 3.35.0+ (Dart 3.9+)
 - iOS 15.0+ with Xcode 16+
 - Android 7.0+ (API 24) with Android Studio
+
+## Installation
+
+```sh
+git clone https://github.com/Syzygy-Hub/syzygy-base-flutter.git
+cd syzygy-base-flutter
+./setup.sh --name "My App" --id com.example.myapp
+flutter pub get
+flutter run --dart-define-from-file=config/dev.json
+```
+
+`setup.sh` sets the display name, Dart package name, Android application id and iOS bundle id, and moves the Kotlin package folder. `--name` takes letters, digits and spaces; `--id` takes lowercase letters and digits separated by dots. The name has at most 40 characters. It refuses names containing the template's own name or giving a Syzygy package name, and ids under `syzygy` or `syzygyhub`. It runs once. `./setup.sh --self-test` checks it on a temporary copy.
 
 This is 3.5.7, which needs the 3.5.7 Syzygy libraries. `pubspec.yaml` still names 3.5.0 until they are published. Until then, build against local checkouts of the libraries with an uncommitted `pubspec_overrides.yaml`:
 
@@ -33,19 +53,7 @@ dependency_overrides:
     path: ../syzygy-ai-flutter
 ```
 
-## Get started
-
-```sh
-git clone https://github.com/Syzygy-Hub/syzygy-base-flutter.git
-cd syzygy-base-flutter
-./setup.sh --name "My App" --id com.example.myapp
-flutter pub get
-flutter run --dart-define-from-file=config/dev.json
-```
-
-`setup.sh` sets the display name, Dart package name, Android application id and iOS bundle id, and moves the Kotlin package folder. `--name` takes letters, digits and spaces; `--id` takes lowercase letters and digits separated by dots. It refuses names containing the template's own name and ids under `syzygy` or `syzygyhub`. It runs once. `./setup.sh --self-test` checks it on a temporary copy.
-
-## Structure
+## Architecture
 
 ```
 config/                  dev and prod values
@@ -62,14 +70,14 @@ test/                    start screen, DI and configuration tests
 
 A feature is a folder under `lib/features/`. It gets its dependencies from `appContainer`, shows state with UI components and adds its route in `lib/navigation/`. UI depends on Foundation only, so screens pass Foundation types (`LoadState`, `SyzygyError`, `ConnectivityProvider`) between the layers.
 
-## Start-up order
+### Start-up order
 
 1. `WidgetsFlutterBinding.ensureInitialized()`.
-2. `initDI()` reads `AppConfig` from the build, registers everything and restores a saved token. Instances are created when first resolved.
-3. `installCrashHandlers` sends uncaught errors to the `CrashReporter`.
+2. `initDI()` reads `AppConfig` from the build, registers everything and restores a saved token. Instances are created when first resolved; `App` resolves the lifecycle tracker at start-up.
+3. `installCrashHandlers` sends uncaught framework and Dart errors to the `CrashReporter`. Native crashes and errors in other isolates do not reach it.
 4. `runApp(const App())` creates the router, forwards the app lifecycle to Core and applies the light or dark theme.
 
-## What is registered
+## Contents
 
 All are singletons; resolve them with `appContainer.resolve<Type>()`.
 
@@ -95,6 +103,8 @@ All are singletons; resolve them with `appContainer.resolve<Type>()`.
 | `NamespacedMemoryManager` | Memory for AI, kept until the app closes |
 
 To go online, call `report` from a detector such as `connectivity_plus`, or register Services' `PollingConnectivityProvider` with a URL of yours. To use a real model, register `ClaudeProvider` or `OpenAICompatibleProvider` in place of the fake. Get the key from your own server: a key stored in an app can be extracted.
+
+## Usage
 
 ### Core pieces
 
@@ -168,7 +178,7 @@ void openNote() {
 }
 ```
 
-## Configuration
+### Configuration
 
 Set `APP_ENV` and `API_BASE_URL` in `config/dev.json` and `config/prod.json`, then pass the matching file:
 
@@ -177,13 +187,13 @@ flutter run --dart-define-from-file=config/dev.json
 flutter build appbundle --dart-define-from-file=config/prod.json
 ```
 
-`API_BASE_URL` may stay empty. A URL must use `https`; debug builds also accept `http` for a local server.
+`API_BASE_URL` may stay empty. Release builds accept `https` only; debug builds also accept `http` for a local server. The access token is only ever attached over `https`.
 
-## Add your first feature
+### Add your first feature
 
 A list of notes, in five steps. In your renamed app, replace `syzygy_base` in the imports with your package name.
 
-### 1. State
+**1. State**
 
 `lib/features/notes/notes_cubit.dart`:
 
@@ -217,7 +227,7 @@ class NotesCubit extends Cubit<LoadState<List<String>>> {
 }
 ```
 
-### 2. Screen
+**2. Screen**
 
 `lib/features/notes/notes_screen.dart`:
 
@@ -254,7 +264,7 @@ class NotesScreen extends StatelessWidget {
 }
 ```
 
-### 3. Registration
+**3. Registration**
 
 In `lib/di/app_module.dart`, import `../features/notes/notes_cubit.dart` and add before the token restore:
 
@@ -264,7 +274,7 @@ register<NotesRepository>((_) => InMemoryNotesRepository());
 
 Then raise the count in `test/di/di_graph_test.dart` to 20.
 
-### 4. Route
+**4. Route**
 
 In `lib/navigation/app_router.dart`, import `../features/notes/notes_screen.dart`, add the path to `AppRoutes`:
 
@@ -283,7 +293,7 @@ GoRoute(
 
 Open it with `context.push(AppRoutes.notes)`.
 
-### 5. Test
+**5. Test**
 
 `test/notes_test.dart`:
 
@@ -314,7 +324,7 @@ void main() {
 }
 ```
 
-## Before you release
+### Before you release
 
 - **Android signing:** copy `android/key.properties.example` to `android/key.properties` and fill it in. Without it, release builds are debug-signed and cannot be published.
 - **iOS signing:** choose your team in Xcode (none is set).
@@ -324,7 +334,7 @@ void main() {
 
 The app adds no log destination in release builds.
 
-## Checks
+### Checks
 
 ```sh
 dart format --set-exit-if-changed lib test
@@ -332,10 +342,23 @@ flutter analyze
 flutter test
 ```
 
+## Contributing
+
+Contributions are welcome. Please follow the [Syzygy engineering standards](https://github.com/Syzygy-Hub/.github/tree/main/engineering/standards) when submitting pull requests.
+
 ## Releases
 
-See [CHANGELOG.md](CHANGELOG.md).
+Releases follow a tag-based flow:
+
+1. Create branch `release/X.X.X`
+2. Bump version in `pubspec.yaml` and `syzygy.yml`
+3. Update `CHANGELOG.md`
+4. Open PR → `main`, get approval and merge
+5. Push the version tag: `git tag X.X.X && git push origin X.X.X`
+6. CI validates the tag and creates the GitHub Release automatically.
+
+See the [Syzygy Release Standard](https://github.com/Syzygy-Hub/.github/blob/main/engineering/standards/release-standard.md) for full details.
 
 ## License
 
-MIT. Copyright (c) 2026 [Ayush Kumar Sethi](https://github.com/aks5686). See [LICENSE](LICENSE).
+MIT, [Ayush Kumar Sethi](https://github.com/aks5686). See [LICENSE](LICENSE).

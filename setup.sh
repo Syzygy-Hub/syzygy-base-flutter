@@ -54,6 +54,16 @@ check_name() {
   [ "$result" = "$3" ] || fail "--name '$1' --id $2 was $result"
 }
 
+# check_message <name> <expected error>
+check_message() {
+  local copy message
+  copy="$(mktemp -d "${TMPDIR:-/tmp}/setup-test.XXXXXX")"
+  copy_project "$copy"
+  message="$(bash "$copy/setup.sh" --name "$1" --id com.example.mine 2>&1 || true)"
+  rm -rf "$copy"
+  [ "$message" = "$2" ] || fail "--name '$1' said: $message"
+}
+
 self_test() {
   if already_set_up; then
     echo "Project is already set up; nothing to test."
@@ -82,6 +92,11 @@ $leftovers"
   check_name "My App" com.example.syzygybase refused
   check_name "My App" com.syzygyhub.mine refused
   check_name "My App" com.syzygy.mine refused
+  check_name "Syzygy Ai Flutter" com.example.mine refused
+  check_message "Syzygy Core Flutter" \
+    'Error: --name "Syzygy Core Flutter" collides with a Syzygy package'
+  check_name "Abcdefghij Abcdefghij Abcdefghij Abcdefg" com.example.mine accepted
+  check_name "Abcdefghij Abcdefghij Abcdefghij Abcdefgh" com.example.mine refused
   if bash "$scratch/setup.sh" --name "Again" --id com.example.again \
     >/dev/null 2>&1; then
     fail "a second run was not refused"
@@ -107,6 +122,7 @@ already_set_up && fail "this project has already been set up."
 name_pattern='^[A-Za-z][A-Za-z0-9]*( [A-Za-z0-9]+)*$'
 [[ "$NAME" =~ $name_pattern ]] ||
   fail "--name must start with a letter and use only letters, digits and single spaces."
+[ "${#NAME}" -le 40 ] || fail "--name must be at most 40 characters."
 # Lowercase letters and digits only: valid for both Android and iOS.
 id_pattern='^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)+$'
 [[ "$ID" =~ $id_pattern ]] ||
@@ -121,7 +137,11 @@ done
 PACKAGE="$(printf '%s' "$NAME" |
   sed -E 's/([a-z0-9])([A-Z])/\1_\2/g; s/ +/_/g' |
   tr '[:upper:]' '[:lower:]')"
-case " flutter flutter_test flutter_bloc flutter_lints flutter_secure_storage go_router test dart assert break case catch class const continue default do else enum extends false final finally for if in is new null rethrow return super switch this throw true try var void while with syzygy_foundation_flutter syzygy_core_flutter syzygy_services_flutter syzygy_ui_flutter " in
+# The Syzygy packages an app depends on, or is grown into.
+case " syzygy_foundation_flutter syzygy_core_flutter syzygy_services_flutter syzygy_ui_flutter syzygy_ai_flutter syzygy_example " in
+  *" $PACKAGE "*) fail "--name \"$NAME\" collides with a Syzygy package" ;;
+esac
+case " flutter flutter_test flutter_bloc flutter_lints flutter_secure_storage go_router test dart assert break case catch class const continue default do else enum extends false final finally for if in is new null rethrow return super switch this throw true try var void while with " in
   *" $PACKAGE "*) fail "--name gives the reserved package name '$PACKAGE'." ;;
 esac
 # The template's own name would survive the rename.

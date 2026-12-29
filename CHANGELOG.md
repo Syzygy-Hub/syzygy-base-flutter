@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
-## [3.5.7] - Unreleased
+## [3.5.7] - 2026-12-29
 
 The template is now a skeleton: it wires up every layer and has no feature screens. For a full app, see [syzygy-example-flutter](https://github.com/Syzygy-Hub/syzygy-example-flutter). 3.5.0 is unchanged.
 
@@ -17,6 +17,9 @@ The template is now a skeleton: it wires up every layer and has no feature scree
 ### Changed
 - README describes the structure, start-up order, registrations and how to add a first feature
 - `setup.sh` refuses names containing the template's own name and ids under `syzygy` or `syzygyhub`
+
+### Fixed
+- `setup.sh` refuses an app name over 40 characters, and one that gives the package name of any Syzygy package, `syzygy_ai_flutter` included
 
 ### Removed
 - **Breaking:** the auth, home and settings features (sign-in, demo login, `AuthRepository`, `AuthSession`, the auth redirect), with their tests
@@ -76,3 +79,7 @@ The template is now a skeleton: it wires up every layer and has no feature scree
 - Hand-rolled get_it DI replaced by Core DI Container
 - Unconditional debugLogDiagnostics in app_router.dart
 - Incorrect *.lock rule from .gitignore
+
+[3.5.7]: https://github.com/Syzygy-Hub/syzygy-base-flutter/compare/3.5.0...3.5.7
+[3.5.0]: https://github.com/Syzygy-Hub/syzygy-base-flutter/compare/3.0.0...3.5.0
+[3.0.0]: https://github.com/Syzygy-Hub/syzygy-base-flutter/releases/tag/3.0.0
