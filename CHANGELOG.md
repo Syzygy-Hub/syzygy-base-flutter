@@ -20,6 +20,7 @@ The template is now a skeleton: it wires up every layer and has no feature scree
 - Android builds use NDK 28.2.13676358, the current Flutter default, instead of 29.0.13113456
 
 ### Fixed
+- Token refresh is set up only for an `https` base URL, so a debug build with an `http` address never sends the refresh token
 - `setup.sh` refuses an app name over 40 characters, and one that gives the package name of any Syzygy package, `syzygy_ai_flutter` included
 
 ### Removed

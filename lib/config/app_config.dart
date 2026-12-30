@@ -36,4 +36,9 @@ class AppConfig {
     if (uri == null || uri.host.isEmpty) return false;
     return uri.scheme == 'https' || (isDebugBuild && uri.scheme == 'http');
   }
+
+  /// Whether [apiBaseUrl] is a usable https URL: the only kind of address the
+  /// session's tokens are sent to.
+  bool get hasSecureBaseUrl =>
+      hasUsableBaseUrl && Uri.parse(apiBaseUrl).scheme == 'https';
 }

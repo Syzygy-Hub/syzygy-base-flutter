@@ -19,4 +19,13 @@ void main() {
     expect(usable(''), isFalse);
     expect(usable('api.example.com'), isFalse);
   });
+
+  test('only an https URL is secure', () {
+    bool secure(String url) => AppConfig(apiBaseUrl: url).hasSecureBaseUrl;
+
+    expect(secure('https://api.example.com'), isTrue);
+    expect(secure('HTTPS://api.example.com'), isTrue);
+    expect(secure('http://localhost:8080'), isFalse);
+    expect(secure(''), isFalse);
+  });
 }

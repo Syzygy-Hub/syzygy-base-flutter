@@ -48,6 +48,20 @@ void main() {
     );
   });
 
+  test('token refresh is off over http', () async {
+    await init('http://localhost:8080');
+    final auth = appContainer.resolve<TokenAuthProvider>();
+    auth.authenticate(
+      const AuthToken(accessToken: 'access', refreshToken: 'refresh'),
+    );
+
+    await expectLater(
+      auth.refresh(),
+      throwsA(isA<TokenRefreshNotConfiguredError>()),
+    );
+    expect(auth.state, isA<Authenticated>());
+  });
+
   test('the connectivity detector reports to the contract', () async {
     await init();
     final connectivity = appContainer.resolve<ConnectivityProvider>();

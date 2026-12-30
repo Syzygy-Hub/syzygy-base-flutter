@@ -89,7 +89,7 @@ All are singletons; resolve them with `appContainer.resolve<Type>()`.
 | `SecureStoreAdapter` | Keychain / Keystore through `flutter_secure_storage` |
 | `StorageProvider` | Secure storage over that adapter |
 | `HttpNetworkClient` | Plain HTTP requests |
-| `TokenAuthProvider` | Keeps and restores the token; refreshes it at `{base}/auth/refresh` only when a usable base URL is set |
+| `TokenAuthProvider` | Keeps and restores the token; refreshes it at `{base}/auth/refresh` only when an `https` base URL is set |
 | `AuthenticatedNetworkClient` | Adds the bearer token for the base URL's host. Use it for signed-in calls |
 | `ReportedConnectivityProvider`, `ConnectivityProvider` | Online/offline. `unknown` until your detector calls `report` |
 | `AnalyticsProvider` | Writes events to the console in debug builds; sends nothing |
@@ -187,7 +187,7 @@ flutter run --dart-define-from-file=config/dev.json
 flutter build appbundle --dart-define-from-file=config/prod.json
 ```
 
-`API_BASE_URL` may stay empty. Release builds accept `https` only; debug builds also accept `http` for a local server. The access token is only ever attached over `https`.
+`API_BASE_URL` may stay empty. Release builds accept `https` only; debug builds also accept `http` for a local server. The access and refresh tokens are only ever sent over `https`.
 
 ### Add your first feature
 

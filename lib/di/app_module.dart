@@ -70,7 +70,8 @@ Future<void> _init(
     (c) => TokenAuthProvider(
       storage: c.resolve<StorageProvider>(),
       refreshClient: c.resolve<HttpNetworkClient>(),
-      refreshConfig: appConfig.hasUsableBaseUrl
+      // Debug builds may use http, which must never carry the refresh token.
+      refreshConfig: appConfig.hasSecureBaseUrl
           ? TokenRefreshConfig(endpoint: '${appConfig.apiBaseUrl}/auth/refresh')
           : null,
       logger: c.resolve<Logger>(),
