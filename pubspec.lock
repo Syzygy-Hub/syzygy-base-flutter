@@ -448,43 +448,38 @@ packages:
   syzygy_ai_flutter:
     dependency: "direct main"
     description:
-      name: syzygy_ai_flutter
-      sha256: e363b3a19c56cf3442065e78dbb705e240db28e67f653cab7530c23d740871c6
-      url: "https://pub.dev"
-    source: hosted
-    version: "3.5.0"
+      path: "../../../../AI/flutter/src/syzygy-ai-flutter"
+      relative: true
+    source: path
+    version: "3.5.7"
   syzygy_core_flutter:
     dependency: "direct main"
     description:
-      name: syzygy_core_flutter
-      sha256: "2052e96b03e0661ffc4b4cc3c1034f0c6ee0ebb9411e0c423b875400c7015c6f"
-      url: "https://pub.dev"
-    source: hosted
-    version: "3.5.0"
+      path: "../../../../Core/flutter/src/syzygy-core-flutter"
+      relative: true
+    source: path
+    version: "3.5.7"
   syzygy_foundation_flutter:
     dependency: "direct main"
     description:
-      name: syzygy_foundation_flutter
-      sha256: "9251334ecf739f6d520093731be9b394745130cce30a15e19cd6e901d6ff40bc"
-      url: "https://pub.dev"
-    source: hosted
-    version: "3.5.0"
+      path: "../../../../Foundation/flutter/src/syzygy-foundation-flutter"
+      relative: true
+    source: path
+    version: "3.5.7"
   syzygy_services_flutter:
     dependency: "direct main"
     description:
-      name: syzygy_services_flutter
-      sha256: a9698b61d7dda04d806500d212f82990a6ea272dd601028a2038c9b22e9e1e7d
-      url: "https://pub.dev"
-    source: hosted
-    version: "3.5.0"
+      path: "../../../../Services/flutter/src/syzygy-services-flutter"
+      relative: true
+    source: path
+    version: "3.5.7"
   syzygy_ui_flutter:
     dependency: "direct main"
     description:
-      name: syzygy_ui_flutter
-      sha256: "27973cfc0913f0a6dc563a6b594ace262277bae269483874a00f93594faf89cc"
-      url: "https://pub.dev"
-    source: hosted
-    version: "3.5.0"
+      path: "../../../../UI Libraries/flutter/src/syzygy-ui-flutter"
+      relative: true
+    source: path
+    version: "3.5.7"
   term_glyph:
     dependency: transitive
     description:
@@ -551,4 +546,4 @@ packages:
     version: "3.1.4"
 sdks:
   dart: ">=3.11.0 <4.0.0"
-  flutter: ">=3.38.4"
+  flutter: ">=3.44.0"
