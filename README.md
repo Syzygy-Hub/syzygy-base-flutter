@@ -21,9 +21,9 @@ It is where a new app starts. Configuration, crash reporting, navigation, themin
 
 ## Requirements
 
-- Flutter 3.35.0+ (Dart 3.9+)
-- iOS 15.0+ with Xcode 16+
-- Android 7.0+ (API 24) with Android Studio
+- Flutter 3.44.0+ (Dart 3.9+)
+- iOS 17.0+ with Xcode 16+
+- Android 10+ (API 29) with Android Studio
 
 ## Installation
 
