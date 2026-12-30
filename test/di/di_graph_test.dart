@@ -48,7 +48,7 @@ void main() {
     );
   });
 
-  test('token refresh is off over http', () async {
+  test('token refresh is off over http, to localhost too', () async {
     await init('http://localhost:8080');
     final auth = appContainer.resolve<TokenAuthProvider>();
     auth.authenticate(

@@ -187,7 +187,7 @@ flutter run --dart-define-from-file=config/dev.json
 flutter build appbundle --dart-define-from-file=config/prod.json
 ```
 
-`API_BASE_URL` may stay empty. Release builds accept `https` only; debug builds also accept `http` for a local server. The access and refresh tokens are only ever sent over `https`.
+`API_BASE_URL` may stay empty. Release builds accept `https` only; debug builds also accept `http` to `localhost` and `127.0.0.1`. Any other `http` address counts as not configured, so nothing is sent to it. Tokens are only ever sent over `https`: with an `http` address, token refresh is off and requests go out without the token. To reach a server on your computer from an Android emulator or device, run `adb reverse tcp:8080 tcp:8080` and use `http://localhost:8080`.
 
 ### Add your first feature
 
