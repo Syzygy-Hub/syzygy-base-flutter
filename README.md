@@ -37,22 +37,6 @@ flutter run --dart-define-from-file=config/dev.json
 
 `setup.sh` sets the display name, Dart package name, Android application id and iOS bundle id, and moves the Kotlin package folder. `--name` takes letters, digits and spaces; `--id` takes lowercase letters and digits separated by dots. The name has at most 40 characters. It refuses names containing the template's own name or giving a Syzygy package name, and ids under `syzygy` or `syzygyhub`. It runs once. `./setup.sh --self-test` checks it on a temporary copy.
 
-This is 3.5.7, which needs the 3.5.7 Syzygy libraries. `pubspec.yaml` still names 3.5.0 until they are published. Until then, build against local checkouts of the libraries with an uncommitted `pubspec_overrides.yaml`:
-
-```yaml
-dependency_overrides:
-  syzygy_foundation_flutter:
-    path: ../syzygy-foundation-flutter
-  syzygy_core_flutter:
-    path: ../syzygy-core-flutter
-  syzygy_services_flutter:
-    path: ../syzygy-services-flutter
-  syzygy_ui_flutter:
-    path: ../syzygy-ui-flutter
-  syzygy_ai_flutter:
-    path: ../syzygy-ai-flutter
-```
-
 ## Architecture
 
 ```

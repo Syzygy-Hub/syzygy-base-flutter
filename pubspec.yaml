@@ -13,11 +13,11 @@ dependencies:
     sdk: flutter
 
   # Syzygy layers
-  syzygy_foundation_flutter: 3.5.0
-  syzygy_core_flutter: 3.5.0
-  syzygy_services_flutter: 3.5.0
-  syzygy_ui_flutter: 3.5.0
-  syzygy_ai_flutter: 3.5.0
+  syzygy_foundation_flutter: 3.5.7
+  syzygy_core_flutter: 3.5.7
+  syzygy_services_flutter: 3.5.7
+  syzygy_ui_flutter: 3.5.7
+  syzygy_ai_flutter: 3.5.7
 
   # Keychain / Keystore backing for Services' SecureStoreAdapter
   flutter_secure_storage: ^10.3.4
