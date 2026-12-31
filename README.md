@@ -17,7 +17,7 @@ It is where a new app starts. Configuration, crash reporting, navigation, themin
 
 | Platform | Min Version | Package Manager | Status |
 |---|---|---|---|
-| Flutter (iOS and Android) | 3.35+ | pub | ✅ Supported |
+| Flutter (iOS and Android) | 3.44+ | pub | ✅ Supported |
 
 ## Requirements
 
