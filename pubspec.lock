@@ -445,38 +445,46 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.4.1"
+  syzygy_ai_flutter:
+    dependency: "direct main"
+    description:
+      name: syzygy_ai_flutter
+      sha256: "49b9d0b45c3c48361c027c626d0e563f1d70906426958c8df006ac32e67cf106"
+      url: "https://pub.dev"
+    source: hosted
+    version: "3.5.7"
   syzygy_core_flutter:
     dependency: "direct main"
     description:
       name: syzygy_core_flutter
-      sha256: "2052e96b03e0661ffc4b4cc3c1034f0c6ee0ebb9411e0c423b875400c7015c6f"
+      sha256: d53f61be389dad703a1a6ecd997e42e035722167437d6b3c61ffd90b4ab4ddf4
       url: "https://pub.dev"
     source: hosted
-    version: "3.5.0"
+    version: "3.5.7"
   syzygy_foundation_flutter:
     dependency: "direct main"
     description:
       name: syzygy_foundation_flutter
-      sha256: "9251334ecf739f6d520093731be9b394745130cce30a15e19cd6e901d6ff40bc"
+      sha256: a28e36de85d5dd96dbbcacd124bd39191b55d4cf97d40ad06742404155477f1e
       url: "https://pub.dev"
     source: hosted
-    version: "3.5.0"
+    version: "3.5.7"
   syzygy_services_flutter:
     dependency: "direct main"
     description:
       name: syzygy_services_flutter
-      sha256: a9698b61d7dda04d806500d212f82990a6ea272dd601028a2038c9b22e9e1e7d
+      sha256: a4e44632299393cf890cdffa3e48353e569a64723849a65337d277350c42f864
       url: "https://pub.dev"
     source: hosted
-    version: "3.5.0"
+    version: "3.5.7"
   syzygy_ui_flutter:
     dependency: "direct main"
     description:
       name: syzygy_ui_flutter
-      sha256: "27973cfc0913f0a6dc563a6b594ace262277bae269483874a00f93594faf89cc"
+      sha256: "0abca652cd42ad15b339f13517516dda0f8f5711c8148d6b8bbbf359fcdd6704"
       url: "https://pub.dev"
     source: hosted
-    version: "3.5.0"
+    version: "3.5.7"
   term_glyph:
     dependency: transitive
     description:
@@ -543,4 +551,4 @@ packages:
     version: "3.1.4"
 sdks:
   dart: ">=3.11.0 <4.0.0"
-  flutter: ">=3.38.4"
+  flutter: ">=3.44.0"

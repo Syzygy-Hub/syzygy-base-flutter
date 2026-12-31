@@ -29,14 +29,19 @@ class AppConfig {
 
   final bool isDebugBuild;
 
-  /// Demo login: debug builds without a base URL only.
-  bool get isDemo => isDebugBuild && apiBaseUrl.isEmpty;
-
-  /// Whether [apiBaseUrl] may receive credentials: an absolute https URL, or
-  /// http in debug builds for a local server.
+  /// Whether [apiBaseUrl] may receive requests and the sign-in: an absolute https URL, or
+  /// http to `localhost` or `127.0.0.1` in debug builds.
   bool get hasUsableBaseUrl {
     final uri = Uri.tryParse(apiBaseUrl);
     if (uri == null || uri.host.isEmpty) return false;
-    return uri.scheme == 'https' || (isDebugBuild && uri.scheme == 'http');
+    if (uri.scheme == 'https') return true;
+    return isDebugBuild &&
+        uri.scheme == 'http' &&
+        (uri.host == 'localhost' || uri.host == '127.0.0.1');
   }
+
+  /// Whether [apiBaseUrl] is a usable https URL: the only kind of address the
+  /// session's tokens are sent to.
+  bool get hasSecureBaseUrl =>
+      hasUsableBaseUrl && Uri.parse(apiBaseUrl).scheme == 'https';
 }

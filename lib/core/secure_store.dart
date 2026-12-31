@@ -3,13 +3,8 @@ import 'package:syzygy_services_flutter/syzygy_services_flutter.dart';
 
 /// Services' [SecureStoreAdapter] backed by the iOS Keychain and Android
 /// Keystore.
-///
-/// [keyPrefix] keeps demo sessions apart from real ones, so a release build
-/// never restores a session created by the debug demo login.
 class FlutterSecureStoreAdapter implements SecureStoreAdapter {
-  const FlutterSecureStoreAdapter({this.keyPrefix = ''});
-
-  final String keyPrefix;
+  const FlutterSecureStoreAdapter();
 
   static const _storage = FlutterSecureStorage(
     iOptions: IOSOptions(
@@ -18,12 +13,12 @@ class FlutterSecureStoreAdapter implements SecureStoreAdapter {
   );
 
   @override
-  Future<String?> read(String key) => _storage.read(key: '$keyPrefix$key');
+  Future<String?> read(String key) => _storage.read(key: key);
 
   @override
   Future<void> write(String key, String value) =>
-      _storage.write(key: '$keyPrefix$key', value: value);
+      _storage.write(key: key, value: value);
 
   @override
-  Future<void> delete(String key) => _storage.delete(key: '$keyPrefix$key');
+  Future<void> delete(String key) => _storage.delete(key: key);
 }

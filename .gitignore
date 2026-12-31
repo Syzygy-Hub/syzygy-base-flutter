@@ -132,3 +132,6 @@ app.*.symbols
 *~
 local.properties
 .swiftpm/
+
+# Local layer switches
+**/pubspec_overrides.yaml
